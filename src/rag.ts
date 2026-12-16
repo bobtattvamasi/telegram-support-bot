@@ -15,7 +15,7 @@ function normalizedTokens(value: string): Set<string> {
   for (const raw of value.toLocaleLowerCase().match(TOKEN) || []) {
     if (STOP_WORDS.has(raw)) continue;
     result.add(raw);
-    for (const suffix of ['иями', 'ами', 'ого', 'ему', 'ах', 'ях', 'ов', 'ев', 'ы', 'и', 'а', 'я', 'у', 'ю', 'е']) {
+    for (const suffix of ['иями', 'ами', 'ого', 'ему', 'ах', 'ях', 'ов', 'ев', 'ы', 'и', 'а', 'я', 'у', 'ю', 'е', 'es', 's']) {
       if (raw.length - suffix.length >= 4 && raw.endsWith(suffix)) {
         result.add(raw.slice(0, -suffix.length));
         break;
