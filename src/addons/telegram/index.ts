@@ -221,6 +221,26 @@ class TelegramAddon implements Addon {
     return checkStaffChat((chatId) => this.bot.api.getChat(chatId), cache.config.staffchat_id);
   }
 
+  private async discoverStaffChat(ctx: Context): Promise<void> {
+    if (cache.config.staffchat_type !== Messenger.TELEGRAM) return;
+    const configured = String(cache.config.staffchat_id ?? '').trim();
+    const ownerId = String(cache.config.owner_id ?? '').trim();
+    if (configured && configured !== 'SUPERGROUP_CHAT_ID') return;
+    if (!ownerId || String(ctx.from?.id ?? '') !== ownerId) return;
+    if (ctx.chat?.type !== 'group' && ctx.chat?.type !== 'supergroup') return;
+
+    const chatId = String(ctx.chat.id);
+    try {
+      const me = await this.bot.api.getMe();
+      const member = await this.bot.api.getChatMember(chatId, me.id);
+      if (!['administrator', 'creator', 'member'].includes(member.status)) return;
+      cache.config.staffchat_id = chatId;
+      log.info(`Staff chat discovered from owner message: id=${chatId}; bot_status=${member.status}. Persist this id in config/config.yaml after verification.`);
+    } catch (err) {
+      log.error('Could not validate the staff chat discovered from owner message:', err);
+    }
+  }
+
   // --- Start and Configure the Bot ---
   start(): void {
     log.info('Starting Telegram Addon...');
@@ -231,6 +251,7 @@ class TelegramAddon implements Addon {
       // Set messenger type on context for downstream handlers
       const typedCtx = ctx as unknown as Context;
       typedCtx.messenger = Messenger.TELEGRAM;
+      await this.discoverStaffChat(typedCtx);
 
       if (cache.config.dev_mode) {
         await middleware.reply(
