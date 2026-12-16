@@ -48,6 +48,7 @@ async function completeFromKnowledge(ctx: Context, ticketId?: number): Promise<s
         });
         const message = response.choices[0]?.message?.content?.trim();
         if (!message || /^null[.!]?$/i.test(message)) return null;
+        if (ticketId) await db.addTicketMessage(ticketId, 'ai', 'support-ai', message);
         return message;
     } catch (error) {
         log.error('Error in RAG response:', error);
