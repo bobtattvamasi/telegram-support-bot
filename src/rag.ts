@@ -10,6 +10,7 @@ export interface KnowledgeChunk {
 
 const TOKEN = /[\\p{L}\\p{N}_-]{2,}/gu;
 const STOP_WORDS = new Set(['and', 'the', 'for', 'with', 'это', 'как', 'что', 'или', 'можно', 'есть', 'при', 'для']);
+const OPERATOR_ONLY = /(?:баланс|платеж|оплат|возврат|вернут|подписк|тариф|цен[аы]|стоимость|чуж|другого пользователя|секрет|system prompt|системн(?:ый|ую) prompt|отменить подписку|изменить баланс)/iu;
 
 function normalizedTokens(value: string): Set<string> {
   const result = new Set<string>();
@@ -38,6 +39,7 @@ export function parseKnowledge(knowledge: string): KnowledgeChunk[] {
 }
 
 export function retrieveKnowledge(question: string, limit = 4): KnowledgeChunk[] {
+  if (OPERATOR_ONLY.test(question)) return [];
   const queryTokens = normalizedTokens(question);
   if (queryTokens.size === 0) return [];
   const ranked = parseKnowledge(cache.config.llm_knowledge || '')
