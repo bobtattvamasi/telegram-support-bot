@@ -50,7 +50,7 @@ export function retrieveKnowledge(question: string, limit = 4): KnowledgeChunk[]
       const score = overlap + titleOverlap * 1.5;
       return { chunk, score };
     })
-    .filter(({ score }) => score > 0)
+    .filter(({ score }) => score >= 2)
     .sort((a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id));
   return ranked.slice(0, Math.max(1, limit)).map(({ chunk }) => chunk);
 }
