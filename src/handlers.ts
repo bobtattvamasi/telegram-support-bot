@@ -3,6 +3,7 @@ import * as middleware from './middleware';
 import * as inline from './inline';
 import * as files from './files';
 import * as text from './text';
+import * as users from './users';
 import cache from './cache';
 import { Addon, Context } from './interfaces';
 import * as analytics from './analytics';
@@ -71,6 +72,8 @@ export function registerCommonHandlers(addon: Addon, keys?: string[][]) {
   );
 
   addon.command('help', (ctx: Context) => commands.helpCommand(ctx));
+  addon.command('operator', (ctx: Context) => users.requestOperator(ctx));
+  addon.command('human', (ctx: Context) => users.requestOperator(ctx));
 
   // Common "links" command with platform-specific URL handling.
   addon.command('links', (ctx: Context) => {

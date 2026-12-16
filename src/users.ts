@@ -105,11 +105,13 @@ function findAutoReply(
  * @param ctx - Bot context.
  * @returns True if an auto-reply was sent; otherwise, false.
  */
-async function autoReply(ctx: Context): Promise<boolean> {
+async function autoReply(ctx: Context, ticket?: ISupportee): Promise<boolean> {
   const {
     config: { autoreply, use_llm: useLlm, autoreply_ignore_case: ignoreCase },
   } = cache;
   const messageText = ctx.message.text.toString();
+
+  if (ticket?.tags?.includes('human-handoff')) return false;
 
   if (autoreply && autoreply.length > 0 && autoreply[0]?.question) {
     // Check common auto-reply questions
@@ -122,7 +124,7 @@ async function autoReply(ctx: Context): Promise<boolean> {
 
   // Fallback to LLM response if enabled
   if (useLlm) {
-    const response = await llm.getResponseFromLLM(ctx);
+    const response = await llm.getResponseFromLLM(ctx, ticket?.ticketId);
     if (response !== null) {
       reply(ctx, createAutoReplyMessage(response, ctx));
       return true;
@@ -252,6 +254,24 @@ async function processTicket(
  * @param ctx - Bot context.
  * @param chat - Chat object containing an id.
  */
+
+/** Explicit user handoff. The tag suppresses future AI replies until staff closes/reopens the ticket. */
+async function requestOperator(ctx: Context): Promise<void> {
+  const userId = ctx.message.from.id;
+  let ticket = await db.getTicketByUserId(userId, ctx.session.groupCategory);
+  if (!ticket) {
+    await db.add(userId, 'open', ctx.session.groupCategory, ctx.messenger);
+    ticket = await db.getTicketByUserId(userId, ctx.session.groupCategory);
+  }
+  if (!ticket) {
+    await reply(ctx, 'Не удалось создать обращение. Попробуйте ещё раз.');
+    return;
+  }
+  await db.addTags(ticket.ticketId, ['human-handoff']);
+  await db.recordAnalyticsEvent('ticket_escalated', ticket.ticketId, null, { reason: 'user_requested_operator' });
+  await reply(ctx, 'Передал обращение оператору. Следующее сообщение получит живая поддержка.');
+}
+
 async function chat(ctx: Context, chat: { id: string }) {
   const { config } = cache;
 
@@ -263,7 +283,8 @@ async function chat(ctx: Context, chat: { id: string }) {
   }
 
   cache.userId = ctx.message.from.id;
-  const isAutoReply = await autoReply(ctx);
+  const ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  const isAutoReply = await autoReply(ctx, ticketForAi || undefined);
   if (isAutoReply && !config.show_auto_replied) return;
   const autoReplyInfo = isAutoReply ? config.language.automatedReplySent : undefined;
 
@@ -276,7 +297,7 @@ async function chat(ctx: Context, chat: { id: string }) {
   // If no ticket has been sent yet, fetch from DB and set up spam timer
   const sentCount = cache.ticketSent[cache.userId];
   if (sentCount === undefined) {
-    const ticket = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+    const ticket = ticketForAi || await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
     if (ticket) {
       await processTicket(ticket, ctx, chat.id, autoReplyInfo);
     }
@@ -328,4 +349,4 @@ async function chat(ctx: Context, chat: { id: string }) {
   }
 }
 
-export { chat, findAutoReply };
+export { chat, findAutoReply, requestOperator };

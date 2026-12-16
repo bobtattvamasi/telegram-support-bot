@@ -222,6 +222,8 @@ async function chat(ctx: Context) {
 
   // Log conversation memory
   const senderId = ctx.from.id.toString();
+  // A human reply owns the conversation until the ticket is closed/reopened.
+  await db.addTags(ticketId, ['human-handoff']);
   await db.addTicketMessage(ticketId, 'staff', senderId, staffMessage);
 
   // Reply to web users differently
