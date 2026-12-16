@@ -10,23 +10,12 @@ export interface KnowledgeChunk {
 
 const TOKEN = /[\p{L}\p{N}_-]{2,}/gu;
 const STOP_WORDS = new Set(['and', 'the', 'for', 'with', 'это', 'как', 'что', 'или', 'можно', 'есть', 'при', 'для']);
-const OPERATOR_ONLY = /(?:мой\s+баланс|баланс|платеж|оплат|возврат|вернут|моя\s+подписк|отменить\s+подписку|изменить баланс|чуж|другого пользователя|секрет|system prompt|системн(?:ый|ую) prompt|refund|payment|balance|cancel subscription)/iu;
-const LIVE_CATALOG = /(?:сколько стоит|цена|тариф|стоимость|какая модель|какие модели|модель|доступн|price|pricing|which model|available model)/iu;
-
-export function isOperatorQuestion(question: string): boolean {
-  return OPERATOR_ONLY.test(question);
-}
-
-export function isLiveCatalogQuestion(question: string): boolean {
-  return !isOperatorQuestion(question) && LIVE_CATALOG.test(question);
-}
-
 function normalizedTokens(value: string): Set<string> {
   const result = new Set<string>();
   for (const raw of value.toLocaleLowerCase().match(TOKEN) || []) {
     if (STOP_WORDS.has(raw)) continue;
     result.add(raw);
-    for (const suffix of ['иями', 'ами', 'ого', 'ему', 'ах', 'ях', 'ов', 'ев', 'ы', 'и', 'а', 'я', 'у', 'ю', 'е']) {
+    for (const suffix of ['иями', 'ами', 'ого', 'ему', 'ах', 'ях', 'ов', 'ев', 'ы', 'и', 'а', 'я', 'у', 'ю', 'е', 'es', 's']) {
       if (raw.length - suffix.length >= 4 && raw.endsWith(suffix)) {
         result.add(raw.slice(0, -suffix.length));
         break;
@@ -48,7 +37,6 @@ export function parseKnowledge(knowledge: string): KnowledgeChunk[] {
 }
 
 export function retrieveKnowledge(question: string, limit = 4): KnowledgeChunk[] {
-  if (isOperatorQuestion(question) || isLiveCatalogQuestion(question)) return [];
   const queryTokens = normalizedTokens(question);
   if (queryTokens.size === 0) return [];
   const ranked = parseKnowledge(cache.config.llm_knowledge || '')
