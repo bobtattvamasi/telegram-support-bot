@@ -2,7 +2,7 @@ import { Context } from '../interfaces';
 import OpenAI from 'openai';
 import cache from '../cache';
 import * as db from '../db'; // intentionally circular-safe at runtime since llm is imported lazily
-import { buildRagSystemPrompt, isLiveCatalogQuestion, isOperatorQuestion, retrieveKnowledge } from '../rag';
+import { buildRagSystemPrompt, retrieveKnowledge } from '../rag';
 import * as log from '../logger'
 
 let llm: InstanceType<typeof OpenAI> | null = null;
@@ -35,17 +35,10 @@ async function buildConversationMessages(
 
 async function completeFromKnowledge(ctx: Context, ticketId?: number): Promise<string | null> {
     const question = ctx.message.text.toString();
-    const liveCatalogQuestion = isLiveCatalogQuestion(question);
     const chunks = retrieveKnowledge(question);
-    if (chunks.length === 0 && !liveCatalogQuestion) {
-        log.info(isOperatorQuestion(question) ? 'RAG routed to staff for protected request' : 'RAG returned no relevant source; escalating to staff');
-        return null;
-    }
     const conversationMessages = await buildConversationMessages(question, ticketId);
     try {
-        const systemPrompt = liveCatalogQuestion
-            ? 'You are MegaGPT customer support. Use only the authoritative live catalog context supplied by the backend. State the current price/model availability exactly as provided, mention that availability can change, and never answer personal billing or account questions.'
-            : buildRagSystemPrompt(chunks);
+        const systemPrompt = buildRagSystemPrompt(chunks);
         const response = await getLLM().chat.completions.create({
             model: cache.config.llm_model || 'gpt-3.5-turbo',
             messages: [{ content: systemPrompt, role: 'system' }, ...conversationMessages],
