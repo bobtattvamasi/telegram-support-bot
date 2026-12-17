@@ -260,7 +260,8 @@ describe('ticket_per_message (#172)', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ ticketId: 1, status: 'open' });
     await text.ticketHandler(bot, makeCtx());
-    expect(mockAdd).toHaveBeenCalledWith('42', 'open', null, 'telegram');
+    expect(mockUsersChat).toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
     expect(mockAddNewTicket).not.toHaveBeenCalled();
   });
 

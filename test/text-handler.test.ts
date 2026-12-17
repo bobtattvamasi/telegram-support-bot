@@ -210,12 +210,7 @@ describe('Text Module', () => {
 
       const result = await text.ticketHandler(mockAddon as any, ctx);
 
-      expect(mockAdd).toHaveBeenCalledWith(
-        'user123',
-        'open',
-        null,
-        'telegram'
-      );
+      expect(mockAdd).not.toHaveBeenCalled();
       expect(mockUserChat).toHaveBeenCalledWith(ctx, ctx.message.chat);
       expect(result).toBeNull();
     });
@@ -266,12 +261,7 @@ describe('Text Module', () => {
       await text.ticketHandler(mockAddon as any, ctx);
 
       expect(mockGetTicketByUserId).toHaveBeenCalledWith('user123', 'support');
-      expect(mockAdd).toHaveBeenCalledWith(
-        'user123',
-        'open',
-        'support',
-        'telegram'
-      );
+      expect(mockAdd).not.toHaveBeenCalled();
     });
 
     it('does not create a ticket for a conversation-only message', async () => {

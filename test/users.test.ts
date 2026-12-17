@@ -191,6 +191,9 @@ describe('Users Module', () => {
     it('answers conversation intent without creating or forwarding a ticket', async () => {
       const ctx = createMockContext('Как дела?');
       mockGetTicketByUserId.mockResolvedValue(null);
+      cache.config.use_llm = true;
+      const { getResponseFromLLM } = jest.requireMock('../src/addons/llm');
+      getResponseFromLLM.mockResolvedValue('Привет! Я поддержка MegaGPT.');
 
       await users.chat(ctx, { id: 'chat123' });
 

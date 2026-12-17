@@ -5,7 +5,6 @@ import * as users from './users';
 import * as middleware from './middleware';
 import { Addon, Context } from './interfaces';
 import { ISupportee } from './db';
-import { classifySupportMessage, retrieveKnowledge } from './rag';
 
 /**
  * Checks if the given message text exists in the configured categories.
@@ -71,25 +70,12 @@ export async function ticketHandler(bot: Addon, ctx: Context): Promise<ISupporte
   // For private chats, check for an existing ticket; otherwise, create one.
   if (chat.type === 'private') {
     let ticket = await db.getTicketByUserId(message.from.id, session.groupCategory);
-    const intent = classifySupportMessage(message.text.toString(), retrieveKnowledge(message.text.toString()).length > 0);
-    // Conversation, out-of-scope, and clarification messages must not open a
-    // staff ticket. Operator requests are handled by users.chat, which creates
-    // and tags the ticket explicitly.
-    if (!ticket && intent !== 'knowledge') {
-      await users.chat(ctx, message.chat);
-      return null;
-    }
-    if (!ticket) {
-      await db.add(message.from.id, 'open', session.groupCategory, messenger);
-      ticket = await db.getTicketByUserId(message.from.id, session.groupCategory);
-    } else if (cache.config.ticket_per_message && ticket.status !== 'banned') {
-      // ticket_per_message (#172): every message gets an additional ticket with a fresh id;
-      // earlier tickets are kept so staff can still reply to them.
+    if (ticket && cache.config.ticket_per_message && ticket.status !== 'banned') {
       await db.addNewTicket(message.from.id, session.groupCategory, messenger);
       ticket = await db.getTicketByUserId(message.from.id, session.groupCategory);
     }
     await users.chat(ctx, message.chat);
-    return ticket;
+    return ticket || await db.getTicketByUserId(message.from.id, session.groupCategory);
   }
 
   // For non-private chats, use the staff chat handler.
