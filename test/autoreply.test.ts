@@ -15,6 +15,7 @@ jest.mock('../src/addons/llm', () => ({
 }));
 
 jest.mock('../src/db', () => ({
+  add: jest.fn().mockResolvedValue(undefined),
   getTicketByUserId: jest.fn().mockResolvedValue(null),
 }));
 

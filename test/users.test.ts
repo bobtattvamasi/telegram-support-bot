@@ -34,6 +34,7 @@ jest.mock('../src/cache', () => ({
         { question: 'hello', answer: 'Hi there!' },
       ],
       use_llm: false,
+      llm_knowledge: '[faq] AI tokens\nSource: https://megagpt.ai/\nAI tokens are used for MegaGPT requests.',
       autoreply_confirmation: true,
       show_auto_replied: true,
       show_user_ticket: true,
@@ -88,6 +89,7 @@ describe('Users Module', () => {
     cache.ticketIDs = [];
     cache.ticketStatus = {};
     cache.ticketSent = [];
+    cache.config.use_llm = false;
     Date.now = jest.fn(() => 1640995200000); // Fixed timestamp
   });
 
@@ -183,6 +185,46 @@ describe('Users Module', () => {
         'staff123',
         'telegram',
         expect.stringContaining('#T001001')
+      );
+    });
+
+    it('answers conversation intent without creating or forwarding a ticket', async () => {
+      const ctx = createMockContext('Как дела?');
+      mockGetTicketByUserId.mockResolvedValue(null);
+      cache.config.use_llm = true;
+      const { getResponseFromLLM } = jest.requireMock('../src/addons/llm');
+      getResponseFromLLM.mockResolvedValue('Привет! Я поддержка MegaGPT.');
+
+      await users.chat(ctx, { id: 'chat123' });
+
+      expect(mockAdd).not.toHaveBeenCalled();
+      expect(mockReply).toHaveBeenCalledWith(
+        ctx,
+        expect.stringContaining('поддержка MegaGPT'),
+      );
+      expect(mockSendMessage).not.toHaveBeenCalled();
+    });
+
+    it('keeps RAG available after an existing ticket is open', async () => {
+      const ctx = createMockContext('How do AI tokens work?');
+      const mockTicket = {
+        ticketId: 1006,
+        userid: 'user123',
+        messenger: 'telegram',
+        status: 'open',
+        category: 'general',
+      };
+      cache.config.use_llm = true;
+      mockGetTicketByUserId.mockResolvedValue(mockTicket);
+      const { getResponseFromLLM } = jest.requireMock('../src/addons/llm');
+      getResponseFromLLM.mockResolvedValue('AI tokens pay for MegaGPT requests.');
+      mockSendMessage.mockResolvedValue('msg_id_126');
+
+      await users.chat(ctx, { id: 'chat123' });
+
+      expect(mockReply).toHaveBeenCalledWith(
+        ctx,
+        expect.stringContaining('AI tokens pay for MegaGPT requests.'),
       );
     });
 

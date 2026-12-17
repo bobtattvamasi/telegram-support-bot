@@ -2,7 +2,6 @@ import { Context } from '../interfaces';
 import OpenAI from 'openai';
 import cache from '../cache';
 import * as db from '../db'; // intentionally circular-safe at runtime since llm is imported lazily
-import { buildRagSystemPrompt, retrieveKnowledge } from '../rag';
 import * as log from '../logger'
 
 let llm: InstanceType<typeof OpenAI> | null = null;
@@ -35,13 +34,11 @@ async function buildConversationMessages(
 
 async function completeFromKnowledge(ctx: Context, ticketId?: number): Promise<string | null> {
     const question = ctx.message.text.toString();
-    const chunks = retrieveKnowledge(question);
     const conversationMessages = await buildConversationMessages(question, ticketId);
     try {
-        const systemPrompt = buildRagSystemPrompt(chunks);
         const response = await getLLM().chat.completions.create({
             model: cache.config.llm_model || 'gpt-3.5-turbo',
-            messages: [{ content: systemPrompt, role: 'system' }, ...conversationMessages],
+            messages: conversationMessages,
         });
         const message = response.choices[0]?.message?.content?.trim();
         if (!message || /^null[.!]?$/i.test(message)) return null;
@@ -58,14 +55,11 @@ async function getResponseFromLLM(ctx: Context, ticketId?: number): Promise<stri
 }
 
 async function getStaffAssistDraft(ctx: Context, ticketId?: number): Promise<string | null> {
-    const chunks = retrieveKnowledge(ctx.message.text.toString());
-    if (chunks.length === 0) return null;
-    const systemPrompt = `You are an internal support drafting assistant. Use only the retrieved sources and conversation history. Never invent account data, prices, refunds, or private information. Return only a suggested reply body.\\n\\n${buildRagSystemPrompt(chunks)}`;
     const conversationMessages = await buildConversationMessages(ctx.message.text, ticketId);
     try {
         const response = await getLLM().chat.completions.create({
             model: cache.config.llm_model || 'gpt-3.5-turbo',
-            messages: [{ content: systemPrompt, role: 'system' }, ...conversationMessages],
+            messages: conversationMessages,
         });
         return response.choices[0]?.message?.content?.trim() || null;
     } catch (error) {

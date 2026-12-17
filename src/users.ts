@@ -283,9 +283,22 @@ async function chat(ctx: Context, chat: { id: string }) {
   }
 
   cache.userId = ctx.message.from.id;
-  const ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  let ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
   const isAutoReply = await autoReply(ctx, ticketForAi || undefined);
   if (isAutoReply && !config.show_auto_replied) return;
+  // A successful backend Router response is delivered without opening a staff
+  // ticket. Existing tickets still retain the AI answer in conversation history.
+  if (isAutoReply && !ticketForAi) return;
+  if (!ticketForAi) {
+    await db.add(ctx.message.from.id, 'open', ctx.session.groupCategory, ctx.messenger);
+    ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  } else if (cache.config.ticket_per_message && ticketForAi.status !== 'banned') {
+    await db.addNewTicket(ctx.message.from.id, ctx.session.groupCategory, ctx.messenger);
+    ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  }
+  if (!ticketForAi) {
+    return;
+  }
   const autoReplyInfo = isAutoReply ? config.language.automatedReplySent : undefined;
 
   // Ensure the user's ticket is tracked
