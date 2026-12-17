@@ -188,7 +188,7 @@ describe('Users Module', () => {
       );
     });
 
-    it('answers conversation intent without creating or forwarding a ticket', async () => {
+    it('keeps an internal context ticket without forwarding conversational AI replies', async () => {
       const ctx = createMockContext('Как дела?');
       mockGetTicketByUserId.mockResolvedValue(null);
       cache.config.use_llm = true;
@@ -197,7 +197,7 @@ describe('Users Module', () => {
 
       await users.chat(ctx, { id: 'chat123' });
 
-      expect(mockAdd).not.toHaveBeenCalled();
+      expect(mockAdd).toHaveBeenCalledWith('user123', 'open', 'general', 'telegram');
       expect(mockReply).toHaveBeenCalledWith(
         ctx,
         expect.stringContaining('поддержка MegaGPT'),

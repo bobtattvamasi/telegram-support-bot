@@ -39,10 +39,13 @@ async function completeFromKnowledge(ctx: Context, ticketId?: number): Promise<s
         const response = await getLLM().chat.completions.create({
             model: cache.config.llm_model || 'gpt-3.5-turbo',
             messages: conversationMessages,
-        });
+        }, ticketId ? { headers: { 'X-Support-Ticket-ID': String(ticketId) } } : undefined);
         const message = response.choices[0]?.message?.content?.trim();
         if (!message || /^null[.!]?$/i.test(message)) return null;
-        if (ticketId) await db.addTicketMessage(ticketId, 'ai', 'support-ai', message);
+        if (ticketId) {
+            await db.addTicketMessage(ticketId, 'user', ctx.message.from.id.toString(), question);
+            await db.addTicketMessage(ticketId, 'ai', 'support-ai', message);
+        }
         return message;
     } catch (error) {
         log.error('Error in RAG response:', error);

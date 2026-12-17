@@ -283,12 +283,15 @@ async function chat(ctx: Context, chat: { id: string }) {
   }
 
   cache.userId = ctx.message.from.id;
+  // Keep an internal ticket as the durable conversation context. It is not
+  // forwarded to staff unless AI cannot answer or human handoff is requested.
   let ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  if (!ticketForAi) {
+    await db.add(ctx.message.from.id, 'open', ctx.session.groupCategory, ctx.messenger);
+    ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  }
   const isAutoReply = await autoReply(ctx, ticketForAi || undefined);
-  if (isAutoReply && !config.show_auto_replied) return;
-  // A successful backend Router response is delivered without opening a staff
-  // ticket. Existing tickets still retain the AI answer in conversation history.
-  if (isAutoReply && !ticketForAi) return;
+  if (isAutoReply) return;
   if (!ticketForAi) {
     await db.add(ctx.message.from.id, 'open', ctx.session.groupCategory, ctx.messenger);
     ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
