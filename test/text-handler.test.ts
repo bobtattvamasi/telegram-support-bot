@@ -49,6 +49,7 @@ jest.mock('../src/cache', () => ({
       }
     ],
     parse_mode: 'MarkdownV2',
+      llm_knowledge: '[faq] AI tokens\nSource: https://megagpt.ai/\nAI tokens are used for MegaGPT requests.',
     language: {
       services: 'Please select a service:',
       prvChatOnly: 'This bot only works in private chat',
@@ -203,7 +204,7 @@ describe('Text Module', () => {
     const mockAddon = { platform: 'telegram' };
 
     it('should handle private chat and create new ticket if none exists', async () => {
-      const ctx = createMockContext('Help me');
+      const ctx = createMockContext('How do AI tokens work?');
       mockGetTicketByUserId.mockResolvedValue(null);
       mockAdd.mockResolvedValue(1);
 
@@ -257,7 +258,7 @@ describe('Text Module', () => {
     });
 
     it('should pass group category to database calls', async () => {
-      const ctx = createMockContext('Help me');
+      const ctx = createMockContext('How do AI tokens work?');
       ctx.session.groupCategory = 'support';
       mockGetTicketByUserId.mockResolvedValue(null);
       mockAdd.mockResolvedValue(1);
@@ -271,6 +272,26 @@ describe('Text Module', () => {
         'support',
         'telegram'
       );
+    });
+
+    it('does not create a ticket for a conversation-only message', async () => {
+      const ctx = createMockContext('Как дела?');
+      mockGetTicketByUserId.mockResolvedValue(null);
+
+      await text.ticketHandler(mockAddon as any, ctx);
+
+      expect(mockAdd).not.toHaveBeenCalled();
+      expect(mockUserChat).toHaveBeenCalledWith(ctx, ctx.message.chat);
+    });
+
+    it('does not create a ticket for an unknown message before clarification', async () => {
+      const ctx = createMockContext('У меня что-то не получается');
+      mockGetTicketByUserId.mockResolvedValue(null);
+
+      await text.ticketHandler(mockAddon as any, ctx);
+
+      expect(mockAdd).not.toHaveBeenCalled();
+      expect(mockUserChat).toHaveBeenCalledWith(ctx, ctx.message.chat);
     });
   });
 });

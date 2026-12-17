@@ -36,10 +36,6 @@ async function buildConversationMessages(
 async function completeFromKnowledge(ctx: Context, ticketId?: number): Promise<string | null> {
     const question = ctx.message.text.toString();
     const chunks = retrieveKnowledge(question);
-    if (chunks.length === 0) {
-        log.info('RAG returned no relevant source; escalating to staff');
-        return null;
-    }
     const conversationMessages = await buildConversationMessages(question, ticketId);
     try {
         const response = await getLLM().chat.completions.create({

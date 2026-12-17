@@ -10,6 +10,7 @@ import * as triage from './triage';
 import * as webhooks from './webhooks';
 import * as workflows from './workflows';
 import { userRefCodeLine } from './refcode';
+import { buildIntentReply, classifySupportMessage, retrieveKnowledge } from './rag';
 
 const TIME_BETWEEN_CONFIRMATION_MESSAGES = 86400000; // 24 hours
 
@@ -284,8 +285,24 @@ async function chat(ctx: Context, chat: { id: string }) {
 
   cache.userId = ctx.message.from.id;
   const ticketForAi = await db.getTicketByUserId(chat.id, ctx.session.groupCategory);
+  const intent = classifySupportMessage(
+    ctx.message.text.toString(),
+    retrieveKnowledge(ctx.message.text.toString()).length > 0,
+  );
+  if (intent === 'conversation' || intent === 'out_of_scope') {
+    await reply(ctx, buildIntentReply(intent));
+    return;
+  }
+  if (intent === 'operator') {
+    await requestOperator(ctx);
+    return;
+  }
   const isAutoReply = await autoReply(ctx, ticketForAi || undefined);
   if (isAutoReply && !config.show_auto_replied) return;
+  if (!isAutoReply && intent === 'clarify' && !ticketForAi) {
+    await reply(ctx, buildIntentReply('clarify'));
+    return;
+  }
   const autoReplyInfo = isAutoReply ? config.language.automatedReplySent : undefined;
 
   // Ensure the user's ticket is tracked

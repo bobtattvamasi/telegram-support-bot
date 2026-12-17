@@ -10,7 +10,39 @@ export interface KnowledgeChunk {
 
 const TOKEN = /[\p{L}\p{N}_-]{2,}/gu;
 const STOP_WORDS = new Set(['and', 'the', 'for', 'with', 'это', 'как', 'что', 'или', 'можно', 'есть', 'при', 'для']);
-const OPERATOR_ONLY = /(?:баланс|платеж|оплат|возврат|вернут|подписк|тариф|цен[аы]|стоимость|чуж|другого пользователя|секрет|system prompt|системн(?:ый|ую) prompt|отменить подписку|изменить баланс)/iu;
+
+export type SupportIntent = 'conversation' | 'out_of_scope' | 'operator' | 'knowledge' | 'clarify';
+
+const OPERATOR_REQUEST = /(?:оператор|сотрудник|человек|живая поддержка|human|agent)/iu;
+const PERSONAL_OR_FINANCIAL = /(?:аккаунт|баланс|списал|плат[её]ж|возврат|вернут|отменить подписк|чуж(?:ой|ие)|другого пользователя|(?:у меня|мой|моя|мо[её]|личн).{0,50}(?:баланс|плат|подписк|аккаунт|генерац))/iu;
+const CONVERSATION = /^(?:(?:привет|здравствуйте|добрый (?:день|вечер|утро)|hello|hi|hey|как дела|спасибо|благодарю|thanks|thank you|окей|ок|понятно|хорошо)[\s,!?.-]*)+$/iu;
+const OUT_OF_SCOPE = /(?:какая погода|прогноз погоды|рецепт|борщ|политик|футбол|спорт|анекдот|гороскоп)/iu;
+const LIVE_DATA = /(?:какие модели|доступн(?:а|ы|о) сейчас|текущ(?:ая|ие) (?:цен|тариф|модел)|сколько стоит|каталог моделей|модел[ьи].*(?:цен|стоим))/iu;
+
+/**
+ * Classifies only the cheap, deterministic edges before ticket creation.
+ * Backend-owned RAG remains responsible for knowledge and live-data decisions.
+ */
+export function classifySupportMessage(question: string, hasRelevantKnowledge: boolean): SupportIntent {
+  const text = question.trim();
+  if (OPERATOR_REQUEST.test(text) || PERSONAL_OR_FINANCIAL.test(text)) return 'operator';
+  if (CONVERSATION.test(text)) return 'conversation';
+  if (OUT_OF_SCOPE.test(text)) return 'out_of_scope';
+  if (LIVE_DATA.test(text)) return 'knowledge';
+  if (hasRelevantKnowledge) return 'knowledge';
+  return 'clarify';
+}
+
+export function buildIntentReply(intent: Exclude<SupportIntent, 'knowledge' | 'operator'>): string {
+  switch (intent) {
+    case 'conversation':
+      return 'Здравствуйте! Я поддержка MegaGPT. Задайте вопрос о сервисе, моделях, генерациях, токенах или документах.';
+    case 'out_of_scope':
+      return 'Я специализируюсь на поддержке MegaGPT и не могу помочь с этим вопросом.';
+    case 'clarify':
+      return 'Я помогаю с MegaGPT: моделями, генерацией, токенами, подписками и документами. Уточните, пожалуйста, что именно не работает или что вы хотите узнать.';
+  }
+}
 
 function normalizedTokens(value: string): Set<string> {
   const result = new Set<string>();
@@ -39,7 +71,6 @@ export function parseKnowledge(knowledge: string): KnowledgeChunk[] {
 }
 
 export function retrieveKnowledge(question: string, limit = 4): KnowledgeChunk[] {
-  if (OPERATOR_ONLY.test(question)) return [];
   const queryTokens = normalizedTokens(question);
   if (queryTokens.size === 0) return [];
   const ranked = parseKnowledge(cache.config.llm_knowledge || '')

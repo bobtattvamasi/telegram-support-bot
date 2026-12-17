@@ -80,6 +80,7 @@ jest.mock('../src/cache', () => ({
       spam_cant_msg: 5,
       autoreply_confirmation: false,
       show_user_ticket: false,
+      llm_knowledge: '[faq] AI tokens\nSource: https://megagpt.ai/\nAI tokens are used for MegaGPT requests.',
     },
     ticketIDs: {},
     ticketStatus: {},
@@ -100,7 +101,7 @@ import { registerCommonHandlers, matchedCommand, startKeyboardMarkup } from '../
 const makeCtx = (overrides: Record<string, unknown> = {}): Context =>
   ({
     message: {
-      text: 'hello',
+      text: 'How do AI tokens work?',
       message_id: 10,
       from: { id: '42', first_name: 'Alice', username: 'alice', is_bot: false, language_code: 'de' },
       chat: { id: '42', first_name: 'Alice', username: 'alice', type: 'private' },
